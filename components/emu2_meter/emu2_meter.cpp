@@ -60,7 +60,7 @@ static bool handle_rx(const uint8_t *data, size_t data_len, void *arg) {
     // ESP_LOG_BUFFER_HEXDUMP(TAG, data, data_len, ESP_LOG_INFO);
     // printf("%.*s\n", data_len, data);
 
-    xml_parser_process(&xml_parser, (char *)data, data_len);
+    xml_parser_process(&xml_parser, (const char *)data, data_len);
 
     return true;
 }
@@ -115,7 +115,7 @@ static void usb_lib_task(void *arg) {
     }
 }
 
-static void handle_tag(char *tag, int is_terminating, void *userdata) {
+static void handle_tag(const char *tag, int is_terminating, void *userdata) {
   Emu2Parser *emu2_parser = (Emu2Parser *)userdata;
 //   uint32_t hash = murmur3_32(tag, strlen(tag), 42);
 //   printf("Tag: %s, hash: %08lx, end: %d\n", tag, hash, is_terminating);
@@ -123,7 +123,7 @@ static void handle_tag(char *tag, int is_terminating, void *userdata) {
   emu2_parser_process_tag(emu2_parser, tag, is_terminating);
 }
 
-static void handle_data(char *data, void *userdata) {
+static void handle_data(const char *data, void *userdata) {
   Emu2Parser *emu2_parser = (Emu2Parser *)userdata;
 
   // printf("Data: %s\n", data);
