@@ -5,9 +5,7 @@
 #include "esphome/core/component.h"
 #include "esphome/components/sensor/sensor.h"
 
-extern "C" {
-    #include "emu2_parser.h"
-}
+#include "emu2_parser.h"
 
 namespace esphome {
 namespace emu2_meter {

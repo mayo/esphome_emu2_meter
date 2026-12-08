@@ -13,11 +13,9 @@
 #include "usb/usb_host.h"
 #include "usb/cdc_acm_host.h"
 
-extern "C" {
-    #include "xml_parser.h"
-    #include "emu2_parser.h"
-    #include "murmur3.h"
-}
+#include "xml_parser.h"
+#include "emu2_parser.h"
+#include "murmur3.h"
 
 #define USB_HOST_PRIORITY   (20)
 
