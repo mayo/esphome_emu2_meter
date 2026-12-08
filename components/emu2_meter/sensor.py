@@ -9,13 +9,12 @@ from esphome.const import (
     DEVICE_CLASS_ENERGY,
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_POWER_FACTOR,
-    DEVICE_CLASS_SIGNAL_STRENGTH,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL,
     STATE_CLASS_TOTAL_INCREASING,
-    UNIT_DECIBEL_MILLIWATT,
     UNIT_KILOWATT,
+    UNIT_PERCENT,
 )
 
 CODEOWNERS = ["@mayo"]
@@ -76,11 +75,13 @@ SENSORS = {
 
     #status
 
-    #RSSI
+    # The EMU-2's LinkStrength to the meter, 0-100 (0x00-0x64). It's a
+    # percentage, not an RSSI in dBm, so there's no device class: Home
+    # Assistant's signal_strength only accepts dB or dBm.
     "rssi": sensor.sensor_schema(
-        unit_of_measurement=UNIT_DECIBEL_MILLIWATT,
+        unit_of_measurement=UNIT_PERCENT,
+        icon="mdi:signal",
         accuracy_decimals=0,
-        device_class=DEVICE_CLASS_SIGNAL_STRENGTH,
         state_class=STATE_CLASS_MEASUREMENT,
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
     ),
