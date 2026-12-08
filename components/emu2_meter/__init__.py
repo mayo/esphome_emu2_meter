@@ -40,6 +40,12 @@ async def to_code(config):
         path="host/class/cdc/usb_host_cdc_acm",
     )
 
+    # Tracks the library's main branch, so every build picks up its latest
+    # commit, including API changes that this component may not match yet.
+    # For reproducible builds, pin version to a tag or commit instead, e.g.:
+    #
+    #   version="v1.0.0",
+    #   version="b2c72e2",  # or the full commit SHA
     cg.add_library(
         name="emu2-data-parser",
         repository="https://github.com/mayo/emu2-data-parser",
