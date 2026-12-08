@@ -273,22 +273,31 @@ void Emu2Meter::on_shutdown() {
 void Emu2Meter::dump_config() {
 }
 
+// Every sensor is optional in the YAML config; one that isn't configured has a
+// nullptr here and is skipped.
+
 void Emu2Meter::update_active_energy(double import_active_energy, double export_active_energy) {
-  this->import_active_energy_sensor_->publish_state(import_active_energy);
-  this->export_active_energy_sensor_->publish_state(export_active_energy);
-  this->total_active_energy_sensor_->publish_state(import_active_energy - export_active_energy);
+  if (this->import_active_energy_sensor_ != nullptr)
+    this->import_active_energy_sensor_->publish_state(import_active_energy);
+  if (this->export_active_energy_sensor_ != nullptr)
+    this->export_active_energy_sensor_->publish_state(export_active_energy);
+  if (this->total_active_energy_sensor_ != nullptr)
+    this->total_active_energy_sensor_->publish_state(import_active_energy - export_active_energy);
 }
 
 void Emu2Meter::update_maximum_demand_active_power(double maximum_demand_active_power) {
-  this->maximum_demand_active_power_sensor_->publish_state(maximum_demand_active_power);
+  if (this->maximum_demand_active_power_sensor_ != nullptr)
+    this->maximum_demand_active_power_sensor_->publish_state(maximum_demand_active_power);
 }
 
 void Emu2Meter::update_price(double price) {
-  this->price_sensor_->publish_state(price);
+  if (this->price_sensor_ != nullptr)
+    this->price_sensor_->publish_state(price);
 };
 
 void Emu2Meter::update_rssi(uint8_t rssi) {
-  this->rssi_sensor_->publish_state(rssi);
+  if (this->rssi_sensor_ != nullptr)
+    this->rssi_sensor_->publish_state(rssi);
 };
 
 }  // namespace emu2_meter
