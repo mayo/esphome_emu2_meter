@@ -306,6 +306,29 @@ void Emu2Meter::setup() {
 }
 
 void Emu2Meter::loop() {
+    PendingValues pending;
+    {
+        std::lock_guard<std::mutex> lock(this->pending_mutex_);
+        pending = this->pending_;
+        this->pending_ = PendingValues();
+    }
+
+    // Every sensor is optional in the YAML config; one that isn't configured
+    // has a nullptr here and is skipped.
+    if (pending.has_active_energy) {
+        if (this->import_active_energy_sensor_ != nullptr)
+            this->import_active_energy_sensor_->publish_state(pending.import_active_energy);
+        if (this->export_active_energy_sensor_ != nullptr)
+            this->export_active_energy_sensor_->publish_state(pending.export_active_energy);
+        if (this->total_active_energy_sensor_ != nullptr)
+            this->total_active_energy_sensor_->publish_state(pending.import_active_energy - pending.export_active_energy);
+    }
+    if (pending.has_maximum_demand_active_power && this->maximum_demand_active_power_sensor_ != nullptr)
+        this->maximum_demand_active_power_sensor_->publish_state(pending.maximum_demand_active_power);
+    if (pending.has_price && this->price_sensor_ != nullptr)
+        this->price_sensor_->publish_state(pending.price);
+    if (pending.has_rssi && this->rssi_sensor_ != nullptr)
+        this->rssi_sensor_->publish_state(pending.rssi);
 }
 
 void Emu2Meter::on_shutdown() {
@@ -317,32 +340,30 @@ void Emu2Meter::on_shutdown() {
 void Emu2Meter::dump_config() {
 }
 
-// Every sensor is optional in the YAML config; one that isn't configured has a
-// nullptr here and is skipped.
-
 void Emu2Meter::update_active_energy(double import_active_energy, double export_active_energy) {
-  if (this->import_active_energy_sensor_ != nullptr)
-    this->import_active_energy_sensor_->publish_state(import_active_energy);
-  if (this->export_active_energy_sensor_ != nullptr)
-    this->export_active_energy_sensor_->publish_state(export_active_energy);
-  if (this->total_active_energy_sensor_ != nullptr)
-    this->total_active_energy_sensor_->publish_state(import_active_energy - export_active_energy);
+  std::lock_guard<std::mutex> lock(this->pending_mutex_);
+  this->pending_.has_active_energy = true;
+  this->pending_.import_active_energy = import_active_energy;
+  this->pending_.export_active_energy = export_active_energy;
 }
 
 void Emu2Meter::update_maximum_demand_active_power(double maximum_demand_active_power) {
-  if (this->maximum_demand_active_power_sensor_ != nullptr)
-    this->maximum_demand_active_power_sensor_->publish_state(maximum_demand_active_power);
+  std::lock_guard<std::mutex> lock(this->pending_mutex_);
+  this->pending_.has_maximum_demand_active_power = true;
+  this->pending_.maximum_demand_active_power = maximum_demand_active_power;
 }
 
 void Emu2Meter::update_price(double price) {
-  if (this->price_sensor_ != nullptr)
-    this->price_sensor_->publish_state(price);
-};
+  std::lock_guard<std::mutex> lock(this->pending_mutex_);
+  this->pending_.has_price = true;
+  this->pending_.price = price;
+}
 
 void Emu2Meter::update_rssi(uint8_t rssi) {
-  if (this->rssi_sensor_ != nullptr)
-    this->rssi_sensor_->publish_state(rssi);
-};
+  std::lock_guard<std::mutex> lock(this->pending_mutex_);
+  this->pending_.has_rssi = true;
+  this->pending_.rssi = rssi;
+}
 
 }  // namespace emu2_meter
 }  // namespace esphome
