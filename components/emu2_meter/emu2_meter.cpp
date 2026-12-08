@@ -1,5 +1,7 @@
 #include "emu2_meter.h"
 
+#include <cinttypes>
+
 #include "esphome/core/defines.h"
 #include "esphome/core/version.h"
 #include "esphome/core/log.h"
@@ -201,10 +203,12 @@ static double scale_reading(double raw, uint32_t multiplier, uint32_t divisor) {
 void handle_metric(const Emu2Metric *metric, void *userdata) {
     Emu2Meter *meter = (Emu2Meter *)userdata;
 
-    printf("Metric:\n  meter_mac_id = %#16llx\n  device_mac_id = %#16llx\n  type = %d\n", metric->meter_mac_id,  metric->device_mac_id, metric->tag);
+    ESP_LOGV(TAG, "Metric: tag = 0x%08" PRIx32 ", meter_mac_id = 0x%016" PRIx64 ", device_mac_id = 0x%016" PRIx64,
+      metric->tag, metric->meter_mac_id, metric->device_mac_id);
      switch (metric->tag) {
       case EMU2_METRIC_InstantaneousDemand:
-        printf("InstantaneousDemand:\n  demand = %d\n  multiplier = %d\n  divisor = %d\n  digits_left = %d\n  digits_right = %d\n  suppress_leading_zero = %d\n",
+        ESP_LOGV(TAG, "InstantaneousDemand: demand = %" PRIu32 ", multiplier = %" PRIu32 ", divisor = %" PRIu32
+          ", digits_left = %u, digits_right = %u, suppress_leading_zero = %d",
           metric->instantaneous_demand.demand,
           metric->instantaneous_demand.multiplier,
           metric->instantaneous_demand.divisor,
@@ -220,7 +224,8 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
         break;
 
       case EMU2_METRIC_CurrentSummationDelivered:
-        printf("CurrentSummationDelivered:\n  summation_delivered = %lld\n  summation_received = %lld\n  multiplier = %d\n  divisor = %d\n  digits_left = %d\n  digits_right = %d\n  suppress_leading_zero = %d\n",
+        ESP_LOGV(TAG, "CurrentSummationDelivered: summation_delivered = %" PRIu64 ", summation_received = %" PRIu64
+          ", multiplier = %" PRIu32 ", divisor = %" PRIu32 ", digits_left = %u, digits_right = %u, suppress_leading_zero = %d",
           metric->current_summation_delivered.summation_delivered,
           metric->current_summation_delivered.summation_received,
           metric->current_summation_delivered.multiplier,
@@ -242,7 +247,8 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
         break;
 
       case EMU2_METRIC_PriceCluster:
-        printf("PriceCluster:\n  price = %d\n  trailing_digits = %d\n  currency = %d\n  tier = %d\n  start_time = %d\n  duration = %d\n  rate_label = %s\n",
+        ESP_LOGV(TAG, "PriceCluster: price = %" PRIu32 ", trailing_digits = %u, currency = %u, tier = %u"
+          ", start_time = %" PRIu32 ", duration = %u, rate_label = %s",
           metric->price_cluster.price,
           metric->price_cluster.trailing_digits,
           metric->price_cluster.currency,
@@ -257,7 +263,8 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
         break;
 
       case EMU2_METRIC_ConnectionStatus:
-        printf("ConnectionStatus:\n  status = %d\n  link_strength = %d\n  channel = %d\n  short_addr = %d\n  ext_pan_id = %lld\n",
+        ESP_LOGV(TAG, "ConnectionStatus: status = %d, link_strength = %u, channel = %u, short_addr = 0x%04x"
+          ", ext_pan_id = 0x%016" PRIx64,
           metric->connection_status.status,
           metric->connection_status.link_strength,
           metric->connection_status.channel,
