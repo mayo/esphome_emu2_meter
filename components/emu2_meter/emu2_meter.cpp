@@ -1,5 +1,6 @@
 #include "emu2_meter.h"
 
+#include <atomic>
 #include <cinttypes>
 
 #include "esphome/core/defines.h"
@@ -40,6 +41,10 @@ static SemaphoreHandle_t device_disconnected_sem;
 
 static XmlParser xml_parser;
 static Emu2Parser emu2_parser;
+
+// Counted on the USB task, published from loop(); since boot.
+static std::atomic<uint32_t> dropped_metrics{0};
+static std::atomic<uint32_t> xml_errors{0};
 
 cdc_acm_dev_hdl_t cdc_dev = NULL;
 
@@ -180,7 +185,20 @@ static void handle_data(const char *data, void *userdata) {
 static void handle_xml_error(void *userdata) {
   Emu2Parser *emu2_parser = (Emu2Parser *)userdata;
 
+  ESP_LOGD(TAG, "Malformed XML from the EMU-2, resyncing");
+  xml_errors++;
   emu2_parser_reset(emu2_parser);
+}
+
+// The parser dropped a metric: a field didn't parse, or a field the value
+// depends on was missing. The metric being dropped is still in the parser.
+// (userdata is the Emu2Meter, shared with handle_metric.)
+static void handle_emu2_error(void * /* userdata */) {
+  const char *name = emu2_tag_name(emu2_parser.metric.tag);
+
+  ESP_LOGD(TAG, "Dropped %s: %s", name != NULL ? name : "metric",
+           emu2_parser.metric_invalid ? "a field didn't parse" : "a required field is missing");
+  dropped_metrics++;
 }
 
 // Applies a reading's Multiplier and Divisor. Per the RAVEn XML API Manual
@@ -295,7 +313,7 @@ void Emu2Meter::setup() {
     ESP_LOGI(TAG, "Installing CDC-ACM driver");
     ESP_ERROR_CHECK(cdc_acm_host_install(NULL));
 
-    emu2_parser_init(&emu2_parser, handle_metric, NULL, this);
+    emu2_parser_init(&emu2_parser, handle_metric, handle_emu2_error, this);
     xml_parser_init(&xml_parser, handle_tag, handle_data, handle_xml_error, &emu2_parser);
 
     // The parsers are ready before the device can deliver data.
@@ -327,6 +345,18 @@ void Emu2Meter::loop() {
         this->price_sensor_->publish_state(pending.price);
     if (pending.has_link_strength && this->link_strength_sensor_ != nullptr)
         this->link_strength_sensor_->publish_state(pending.link_strength);
+
+    // Diagnostic counters: published once at start (as 0) and then whenever
+    // they change.
+    publish_counter_(this->dropped_metrics_sensor_, dropped_metrics.load(), this->published_dropped_metrics_);
+    publish_counter_(this->xml_errors_sensor_, xml_errors.load(), this->published_xml_errors_);
+}
+
+void Emu2Meter::publish_counter_(sensor::Sensor *sensor, uint32_t value, int64_t &published) {
+    if (sensor != nullptr && value != published) {
+        sensor->publish_state(value);
+        published = value;
+    }
 }
 
 void Emu2Meter::on_shutdown() {

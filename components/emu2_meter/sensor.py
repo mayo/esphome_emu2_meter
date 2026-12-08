@@ -88,6 +88,24 @@ SENSORS = {
         state_class=STATE_CLASS_MEASUREMENT,
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
     ),
+
+    # Counts since the ESP32 booted, so they restart at 0 after a reboot,
+    # which total_increasing treats as a reset.
+    # Metrics the parser dropped because a field was invalid or missing.
+    "dropped_metrics": sensor.sensor_schema(
+        icon="mdi:alert-circle-outline",
+        accuracy_decimals=0,
+        state_class=STATE_CLASS_TOTAL_INCREASING,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
+    # Times the XML parser resynced after malformed input, usually corrupted
+    # bytes on the serial line.
+    "xml_errors": sensor.sensor_schema(
+        icon="mdi:alert-outline",
+        accuracy_decimals=0,
+        state_class=STATE_CLASS_TOTAL_INCREASING,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+    ),
 }
 
 CONFIG_SCHEMA = (

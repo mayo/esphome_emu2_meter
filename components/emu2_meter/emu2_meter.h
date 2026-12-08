@@ -26,6 +26,8 @@ class Emu2Meter : public Component {
     void set_demand_sensor(sensor::Sensor *demand_sensor) { demand_sensor_ = demand_sensor; }
     void set_price_sensor(sensor::Sensor *price_sensor) { price_sensor_ = price_sensor; }
     void set_link_strength_sensor(sensor::Sensor *link_strength_sensor) { link_strength_sensor_ = link_strength_sensor; }
+    void set_dropped_metrics_sensor(sensor::Sensor *dropped_metrics_sensor) { dropped_metrics_sensor_ = dropped_metrics_sensor; }
+    void set_xml_errors_sensor(sensor::Sensor *xml_errors_sensor) { xml_errors_sensor_ = xml_errors_sensor; }
 
     // Called from the USB task. The values are stored and published from
     // loop(), since ESPHome components must only be touched from the main loop.
@@ -41,6 +43,13 @@ class Emu2Meter : public Component {
     sensor::Sensor *demand_sensor_{nullptr};
     sensor::Sensor *price_sensor_{nullptr};
     sensor::Sensor *link_strength_sensor_{nullptr};
+    sensor::Sensor *dropped_metrics_sensor_{nullptr};
+    sensor::Sensor *xml_errors_sensor_{nullptr};
+
+    // The counts last published; -1 until the first publish.
+    int64_t published_dropped_metrics_{-1};
+    int64_t published_xml_errors_{-1};
+    static void publish_counter_(sensor::Sensor *sensor, uint32_t value, int64_t &published);
 
     // Values received since the last loop(); a newer value replaces an
     // unpublished older one. Guarded by pending_mutex_.
