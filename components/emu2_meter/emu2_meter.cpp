@@ -130,6 +130,15 @@ static void handle_data(const char *data, void *userdata) {
   emu2_parser_process_data(emu2_parser, data);
 }
 
+// The XML parser hit malformed input (e.g. bytes lost on the serial line) and
+// is resyncing. Drop the partially collected metric, so fields from before the
+// error can't end up in a metric that is otherwise reported as complete.
+static void handle_xml_error(void *userdata) {
+  Emu2Parser *emu2_parser = (Emu2Parser *)userdata;
+
+  emu2_parser_reset(emu2_parser);
+}
+
 void handle_metric(const Emu2Metric *metric, void *userdata) {
     Emu2Meter *meter = (Emu2Meter *)userdata;
 
@@ -214,7 +223,7 @@ void Emu2Meter::setup() {
     ESP_ERROR_CHECK(cdc_acm_host_install(NULL));
 
     emu2_parser_init(&emu2_parser, handle_metric, NULL, this);
-    xml_parser_init(&xml_parser, handle_tag, handle_data, NULL, &emu2_parser);
+    xml_parser_init(&xml_parser, handle_tag, handle_data, handle_xml_error, &emu2_parser);
 
 }
 
