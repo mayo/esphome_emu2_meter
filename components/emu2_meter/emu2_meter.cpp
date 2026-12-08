@@ -216,7 +216,7 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
           metric->instantaneous_demand.digits_right,
           metric->instantaneous_demand.suppress_leading_zero);
 
-          meter->update_maximum_demand_active_power(scale_reading(
+          meter->update_demand(scale_reading(
             metric->instantaneous_demand.demand,
             metric->instantaneous_demand.multiplier,
             metric->instantaneous_demand.divisor));
@@ -271,7 +271,7 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
           metric->connection_status.short_addr,
           metric->connection_status.ext_pan_id);
 
-          meter->update_rssi(metric->connection_status.link_strength);
+          meter->update_link_strength(metric->connection_status.link_strength);
         break;
     }
 }
@@ -323,12 +323,12 @@ void Emu2Meter::loop() {
         if (this->total_active_energy_sensor_ != nullptr)
             this->total_active_energy_sensor_->publish_state(pending.import_active_energy - pending.export_active_energy);
     }
-    if (pending.has_maximum_demand_active_power && this->maximum_demand_active_power_sensor_ != nullptr)
-        this->maximum_demand_active_power_sensor_->publish_state(pending.maximum_demand_active_power);
+    if (pending.has_demand && this->demand_sensor_ != nullptr)
+        this->demand_sensor_->publish_state(pending.demand);
     if (pending.has_price && this->price_sensor_ != nullptr)
         this->price_sensor_->publish_state(pending.price);
-    if (pending.has_rssi && this->rssi_sensor_ != nullptr)
-        this->rssi_sensor_->publish_state(pending.rssi);
+    if (pending.has_link_strength && this->link_strength_sensor_ != nullptr)
+        this->link_strength_sensor_->publish_state(pending.link_strength);
 }
 
 void Emu2Meter::on_shutdown() {
@@ -347,10 +347,10 @@ void Emu2Meter::update_active_energy(double import_active_energy, double export_
   this->pending_.export_active_energy = export_active_energy;
 }
 
-void Emu2Meter::update_maximum_demand_active_power(double maximum_demand_active_power) {
+void Emu2Meter::update_demand(double demand) {
   std::lock_guard<std::mutex> lock(this->pending_mutex_);
-  this->pending_.has_maximum_demand_active_power = true;
-  this->pending_.maximum_demand_active_power = maximum_demand_active_power;
+  this->pending_.has_demand = true;
+  this->pending_.demand = demand;
 }
 
 void Emu2Meter::update_price(double price) {
@@ -359,10 +359,10 @@ void Emu2Meter::update_price(double price) {
   this->pending_.price = price;
 }
 
-void Emu2Meter::update_rssi(uint8_t rssi) {
+void Emu2Meter::update_link_strength(uint8_t link_strength) {
   std::lock_guard<std::mutex> lock(this->pending_mutex_);
-  this->pending_.has_rssi = true;
-  this->pending_.rssi = rssi;
+  this->pending_.has_link_strength = true;
+  this->pending_.link_strength = link_strength;
 }
 
 }  // namespace emu2_meter

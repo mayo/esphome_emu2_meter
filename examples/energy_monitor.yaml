@@ -22,7 +22,7 @@ emu2_meter:
 
 sensor:
   - platform: emu2_meter
-    maximum_demand_active_power:
+    demand:
       name: "Electric Meter Demand"
     total_active_energy:
       name: "Electric Meter Total Energy"

@@ -20,7 +20,8 @@ from esphome.const import (
 CODEOWNERS = ["@mayo"]
 
 CONF_TOTAL_ACTIVE_ENERGY = "total_active_energy"
-CONF_MAXIMUM_DEMAND_ACTIVE_POWER = "maximum_demand_active_power"
+# Instantaneous demand; was "maximum_demand_active_power".
+CONF_DEMAND = "demand"
 
 UNIT_KILOWATT_HOURS = "kWh"
 UNIT_CURRENCY = "$"
@@ -58,7 +59,7 @@ SENSORS = {
 
     # The EMU-2's Demand with its Multiplier and Divisor applied, which is kW.
     # Negative while power flows to the grid (e.g. from solar).
-    CONF_MAXIMUM_DEMAND_ACTIVE_POWER: sensor.sensor_schema(
+    CONF_DEMAND: sensor.sensor_schema(
         unit_of_measurement=UNIT_KILOWATT,
         accuracy_decimals=3,
         device_class=DEVICE_CLASS_POWER,
@@ -79,7 +80,8 @@ SENSORS = {
     # The EMU-2's LinkStrength to the meter, 0-100 (0x00-0x64). It's a
     # percentage, not an RSSI in dBm, so there's no device class: Home
     # Assistant's signal_strength only accepts dB or dBm.
-    "rssi": sensor.sensor_schema(
+    # Was "rssi".
+    "link_strength": sensor.sensor_schema(
         unit_of_measurement=UNIT_PERCENT,
         icon="mdi:signal",
         accuracy_decimals=0,
