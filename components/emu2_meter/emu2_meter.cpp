@@ -207,7 +207,7 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
       metric->tag, metric->meter_mac_id, metric->device_mac_id);
      switch (metric->tag) {
       case EMU2_METRIC_InstantaneousDemand:
-        ESP_LOGV(TAG, "InstantaneousDemand: demand = %" PRIu32 ", multiplier = %" PRIu32 ", divisor = %" PRIu32
+        ESP_LOGV(TAG, "InstantaneousDemand: demand = %" PRId32 ", multiplier = %" PRIu32 ", divisor = %" PRIu32
           ", digits_left = %u, digits_right = %u, suppress_leading_zero = %d",
           metric->instantaneous_demand.demand,
           metric->instantaneous_demand.multiplier,

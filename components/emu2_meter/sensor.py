@@ -57,6 +57,7 @@ SENSORS = {
     # ),
 
     # The EMU-2's Demand with its Multiplier and Divisor applied, which is kW.
+    # Negative while power flows to the grid (e.g. from solar).
     CONF_MAXIMUM_DEMAND_ACTIVE_POWER: sensor.sensor_schema(
         unit_of_measurement=UNIT_KILOWATT,
         accuracy_decimals=3,
