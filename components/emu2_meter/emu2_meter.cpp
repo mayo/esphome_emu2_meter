@@ -139,6 +139,21 @@ static void handle_xml_error(void *userdata) {
   emu2_parser_reset(emu2_parser);
 }
 
+// Applies a reading's Multiplier and Divisor. Per the RAVEn XML API Manual
+// (v1.27, InstantaneousDemand and CurrentSummationDelivered), each is to be
+// ignored if zero, i.e. treated as 1. Without this a zero divisor published
+// infinity, and a zero multiplier published 0.
+static double scale_reading(double raw, uint32_t multiplier, uint32_t divisor) {
+  double value = raw;
+
+  if (multiplier != 0)
+    value *= multiplier;
+  if (divisor != 0)
+    value /= divisor;
+
+  return value;
+}
+
 void handle_metric(const Emu2Metric *metric, void *userdata) {
     Emu2Meter *meter = (Emu2Meter *)userdata;
 
@@ -153,7 +168,10 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
           metric->instantaneous_demand.digits_right,
           metric->instantaneous_demand.suppress_leading_zero);
 
-          meter->update_maximum_demand_active_power(metric->instantaneous_demand.demand * (float)metric->instantaneous_demand.multiplier / (float)metric->instantaneous_demand.divisor);
+          meter->update_maximum_demand_active_power(scale_reading(
+            metric->instantaneous_demand.demand,
+            metric->instantaneous_demand.multiplier,
+            metric->instantaneous_demand.divisor));
           // meter  total_energy
         break;
 
@@ -168,8 +186,14 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
           metric->current_summation_delivered.suppress_leading_zero);
 
           meter->update_active_energy(
-            (double)metric->current_summation_delivered.summation_delivered * (double)metric->current_summation_delivered.multiplier / (double)metric->current_summation_delivered.divisor,
-            (double)metric->current_summation_delivered.summation_received * (double)metric->current_summation_delivered.multiplier / (double)metric->current_summation_delivered.divisor
+            scale_reading(
+              (double)metric->current_summation_delivered.summation_delivered,
+              metric->current_summation_delivered.multiplier,
+              metric->current_summation_delivered.divisor),
+            scale_reading(
+              (double)metric->current_summation_delivered.summation_received,
+              metric->current_summation_delivered.multiplier,
+              metric->current_summation_delivered.divisor)
           );
         break;
 
