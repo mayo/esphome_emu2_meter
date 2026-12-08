@@ -115,6 +115,50 @@ static void usb_lib_task(void *arg) {
     }
 }
 
+/**
+ * @brief Device handling task
+ *
+ * Opens the EMU-2, then waits until it disconnects and opens it again. Runs in
+ * its own task so that ESPHome's loop() never blocks while no EMU-2 is
+ * plugged in.
+ *
+ * @param arg Unused
+ */
+static void device_task(void *arg) {
+    const cdc_acm_host_device_config_t dev_config = {
+        .connection_timeout_ms = TX_TIMEOUT_MS,
+        .out_buffer_size = BUFFER_SIZE,
+        .in_buffer_size = BUFFER_SIZE,
+        .event_cb = handle_event,
+        .data_cb = handle_rx,
+        .user_arg = NULL,
+    };
+
+    while (true) {
+        ESP_LOGI(TAG, "Opening CDC ACM device 0x%04X:0x%04X...", USB_DEVICE_VID, USB_DEVICE_PID);
+        esp_err_t err = cdc_acm_host_open(USB_DEVICE_VID, USB_DEVICE_PID, 0, &dev_config, &cdc_dev);
+        if (err != ESP_OK) {
+            // cdc_acm_host_open() already waits up to TX_TIMEOUT_MS for the
+            // device; the delay only keeps a fast failure from spinning.
+            ESP_LOGD(TAG, "Failed to open device: %s", esp_err_to_name(err));
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
+
+        ESP_LOGI(TAG, "Opened device");
+
+        // cdc_acm_line_coding_t line_coding = {
+        //     .dwDTERate = EXAMPLE_BAUDRATE,
+        //     .bCharFormat = EXAMPLE_STOP_BITS,
+        //     .bParityType = EXAMPLE_PARITY,
+        //     .bDataBits = EXAMPLE_DATA_BITS,
+        // };
+
+        // handle_event() closes the device and gives this on disconnect.
+        xSemaphoreTake(device_disconnected_sem, portMAX_DELAY);
+    }
+}
+
 static void handle_tag(const char *tag, int is_terminating, void *userdata) {
   Emu2Parser *emu2_parser = (Emu2Parser *)userdata;
 //   uint32_t hash = murmur3_32(tag, strlen(tag), 42);
@@ -249,43 +293,12 @@ void Emu2Meter::setup() {
     emu2_parser_init(&emu2_parser, handle_metric, NULL, this);
     xml_parser_init(&xml_parser, handle_tag, handle_data, handle_xml_error, &emu2_parser);
 
+    // The parsers are ready before the device can deliver data.
+    task_created = xTaskCreate(device_task, "emu2_device", 4096, NULL, 5, NULL);
+    assert(task_created == pdTRUE);
 }
 
 void Emu2Meter::loop() {
-
-    const cdc_acm_host_device_config_t dev_config = {
-        .connection_timeout_ms = TX_TIMEOUT_MS,
-        .out_buffer_size = BUFFER_SIZE,
-        .in_buffer_size = BUFFER_SIZE,
-        .event_cb = handle_event,
-        .data_cb = handle_rx,
-        .user_arg = NULL,
-    };
-
-    if (cdc_dev == NULL) {
-        while(true) {
-            // Open USB device from tusb_serial_device example example. Either single or dual port configuration.
-            ESP_LOGI(TAG, "Opening CDC ACM device 0x%04X:0x%04X...", USB_DEVICE_VID, USB_DEVICE_PID);
-            esp_err_t err = cdc_acm_host_open(USB_DEVICE_VID, USB_DEVICE_PID, 0, &dev_config, &cdc_dev);
-            if (ESP_OK != err) {
-                ESP_LOGI(TAG, "Failed to open device");
-                continue;
-            }
-
-            vTaskDelay(pdMS_TO_TICKS(100));
-
-            break;
-        }
-
-        ESP_LOGI(TAG, "Opened device");
-    }
-
-    // cdc_acm_line_coding_t line_coding = {
-    //     .dwDTERate = EXAMPLE_BAUDRATE,
-    //     .bCharFormat = EXAMPLE_STOP_BITS,
-    //     .bParityType = EXAMPLE_PARITY,
-    //     .bDataBits = EXAMPLE_DATA_BITS,
-    // };
 }
 
 void Emu2Meter::on_shutdown() {
