@@ -12,6 +12,7 @@ from esphome.const import (
     DEVICE_CLASS_SIGNAL_STRENGTH,
     ENTITY_CATEGORY_DIAGNOSTIC,
     STATE_CLASS_MEASUREMENT,
+    STATE_CLASS_TOTAL,
     STATE_CLASS_TOTAL_INCREASING,
     UNIT_DECIBEL_MILLIWATT,
     UNIT_KILOWATT,
@@ -29,11 +30,13 @@ emu2_meter_ns = cg.esphome_ns.namespace("emu2_meter")
 Emu2Meter = emu2_meter_ns.class_("Emu2Meter", cg.Component)
 
 SENSORS = {
+    # Import minus export, so it goes down while exporting. Home Assistant
+    # treats any decrease of a total_increasing sensor as a meter reset.
     CONF_TOTAL_ACTIVE_ENERGY: sensor.sensor_schema(
         unit_of_measurement=UNIT_KILOWATT_HOURS,
         accuracy_decimals=2,
         device_class=DEVICE_CLASS_ENERGY,
-        state_class=STATE_CLASS_TOTAL_INCREASING,
+        state_class=STATE_CLASS_TOTAL,
     ),
     CONF_IMPORT_ACTIVE_ENERGY: sensor.sensor_schema(
         unit_of_measurement=UNIT_KILOWATT_HOURS,
