@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cinttypes>
+#include <cstring>
 
 #include "esphome/core/defines.h"
 #include "esphome/core/version.h"
@@ -47,6 +48,10 @@ static std::atomic<uint32_t> dropped_metrics{0};
 static std::atomic<uint32_t> xml_errors{0};
 
 cdc_acm_dev_hdl_t cdc_dev = NULL;
+
+// Set from the USB task when the EMU-2 reports it (re)joined the meter;
+// device_task() then asks for the current price.
+static std::atomic<bool> meter_joined{false};
 
 static const char *const TAG = "emu2_meter";
 
@@ -120,6 +125,32 @@ static void usb_lib_task(void *arg) {
     }
 }
 
+// Sends a command to the EMU-2. Its reply arrives like any other message.
+static void send_command(const char *command) {
+    if (cdc_dev == NULL) {
+        return;
+    }
+
+    esp_err_t err = cdc_acm_host_data_tx_blocking(cdc_dev, (const uint8_t *)command, strlen(command), TX_TIMEOUT_MS);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to send command to the EMU-2: %s", esp_err_to_name(err));
+    }
+}
+
+// The EMU-2 sends PriceCluster and ConnectionStatus rarely (e.g. only on a
+// change), so after a restart those sensors would stay unknown for a long
+// time. Ask for them instead. Refresh makes the EMU-2 read the price from the
+// meter rather than its cache.
+static void request_price() {
+    ESP_LOGD(TAG, "Requesting the current price");
+    send_command("<Command><Name>get_current_price</Name><Refresh>Y</Refresh></Command>\r\n");
+}
+
+static void request_connection_status() {
+    ESP_LOGD(TAG, "Requesting the connection status");
+    send_command("<Command><Name>get_connection_status</Name></Command>\r\n");
+}
+
 /**
  * @brief Device handling task
  *
@@ -159,8 +190,18 @@ static void device_task(void *arg) {
         //     .bDataBits = EXAMPLE_DATA_BITS,
         // };
 
-        // handle_event() closes the device and gives this on disconnect.
-        xSemaphoreTake(device_disconnected_sem, portMAX_DELAY);
+        // Give the EMU-2 a moment after opening before talking to it.
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        request_connection_status();
+        request_price();
+
+        // handle_event() closes the device and gives this on disconnect. Until
+        // then, ask for the price whenever the EMU-2 rejoins the meter.
+        while (xSemaphoreTake(device_disconnected_sem, pdMS_TO_TICKS(1000)) != pdTRUE) {
+            if (meter_joined.exchange(false)) {
+                request_price();
+            }
+        }
     }
 }
 
@@ -288,6 +329,18 @@ void handle_metric(const Emu2Metric *metric, void *userdata) {
           metric->connection_status.ext_pan_id);
 
           meter->update_link_strength(metric->connection_status.link_strength);
+
+          // Ask for the price once the EMU-2 is (re)connected to the meter.
+          // This runs on the USB task, which mustn't send itself, so leave
+          // it to device_task().
+          {
+            static Emu2ConnectionStatus_status last_status = EMU2ConnectionStatus_Unknown;
+            if (metric->connection_status.status == EMU2ConnectionStatus_Connected &&
+                last_status != EMU2ConnectionStatus_Connected) {
+              meter_joined = true;
+            }
+            last_status = metric->connection_status.status;
+          }
         break;
     }
 }
