@@ -60,6 +60,9 @@ dkms.conf
 **/partitions.csv
 .pio
 
+# Scratch checkout of `make update-parser`
+.emu2-data-parser/
+
 # ESPHome
 .esphome/
 esphome
