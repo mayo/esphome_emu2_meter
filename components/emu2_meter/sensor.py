@@ -14,7 +14,7 @@ from esphome.const import (
     STATE_CLASS_MEASUREMENT,
     STATE_CLASS_TOTAL_INCREASING,
     UNIT_DECIBEL_MILLIWATT,
-    UNIT_WATT,
+    UNIT_KILOWATT,
 )
 
 CODEOWNERS = ["@mayo"]
@@ -54,8 +54,9 @@ SENSORS = {
     #     state_class=STATE_CLASS_MEASUREMENT,
     # ),
 
+    # The EMU-2's Demand with its Multiplier and Divisor applied, which is kW.
     CONF_MAXIMUM_DEMAND_ACTIVE_POWER: sensor.sensor_schema(
-        unit_of_measurement=UNIT_WATT,
+        unit_of_measurement=UNIT_KILOWATT,
         accuracy_decimals=3,
         device_class=DEVICE_CLASS_POWER,
         state_class=STATE_CLASS_MEASUREMENT,
